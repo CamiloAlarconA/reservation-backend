@@ -1,0 +1,118 @@
+---
+description: Spring Boot 4 + Java 25 conventions for reservation-backend
+alwaysApply: true
+---
+
+# Spring Boot — reservation-backend
+
+## Project context
+
+| Item | Value |
+|------|--------|
+| Artifact | `reservation-backend` |
+| Group | `com.devsenior.camiloa` |
+| Base package | `com.devsenior.camiloa.reservation` |
+| Java | 25 |
+| Spring Boot | 4.0.6 |
+| Stack | Web MVC, JPA, PostgreSQL, springdoc-openapi 3.0.2 |
+
+## Current layout
+
+```
+reservation-backend/
+├── pom.xml
+├── mvnw, mvnw.cmd
+├── .mvn/wrapper/
+├── src/main/java/com/devsenior/camiloa/reservation/
+│   └── ReservationBackendApplication.java
+├── src/main/resources/
+│   └── application.properties
+└── src/test/java/com/devsenior/camiloa/reservation/
+    └── ReservationBackendApplicationTests.java
+```
+
+## Target package structure
+
+Place new code under `com.devsenior.camiloa.reservation` using layered packages:
+
+```
+reservation/
+├── ReservationBackendApplication.java
+├── config/           # @Configuration, security, OpenAPI beans
+├── controller/       # @RestController — HTTP only, no business logic
+├── service/          # @Service — transactions and domain orchestration
+├── repository/       # Spring Data JPA interfaces
+├── domain/           # @Entity, enums, domain types
+├── dto/              # Java records for API request/response
+├── mapper/           # Entity ↔ DTO mapping (MapStruct or explicit mappers)
+└── exception/        # Custom exceptions + @RestControllerAdvice handlers
+```
+
+Do not put business logic in controllers or repositories. Keep entities out of the public API; expose DTOs only.
+
+## Naming (English only)
+
+- Classes, interfaces, enums, records, methods, fields, and parameters: **English**, `PascalCase` / `camelCase`.
+- REST paths and JSON property names: English, kebab-case or camelCase consistently.
+- User-facing messages may be localized later; identifiers in code stay English.
+
+## DTOs — Java records
+
+- All API request/response types in `dto/` are **`record`** types.
+- Use compact constructors and `static` factory methods when validation is needed.
+- Annotate constraints with `jakarta.validation` (`@NotNull`, `@Size`, etc.) on record components.
+- Do not use records for JPA entities.
+
+```java
+/** Request body to create a reservation. */
+public record CreateReservationRequest(
+        @NotNull Long roomId,
+        @NotNull Instant startAt,
+        @NotNull Instant endAt
+) {}
+```
+
+## Javadoc
+
+- Every **public** class, interface, enum, record, and **public** method must have up-to-date Javadoc.
+- Include `@param`, `@return`, `@throws` when applicable.
+- Describe behavior and side effects (transactions, external calls), not obvious syntax.
+- Private members: Javadoc only when logic is non-obvious.
+
+## Spring Boot practices
+
+- Prefer **constructor injection** with `final` dependencies; avoid field `@Autowired`.
+- Stereotypes: `@RestController`, `@Service`, `@Repository`, `@Configuration`.
+- Controllers return `ResponseEntity<T>` or typed DTOs; use correct HTTP status codes.
+- Services are `@Transactional` at the boundary; read-only for queries (`@Transactional(readOnly = true)`).
+- Repositories extend `JpaRepository` (or similar); no HTTP or DTO types in repositories.
+- Configuration in `application.properties` (or profiles); secrets via env vars, never committed.
+- Global errors via `@RestControllerAdvice` + problem-oriented responses; avoid leaking stack traces.
+- Validate input with `@Valid` on request DTOs in controllers.
+- Document REST APIs with springdoc (`@Operation`, `@Tag` on controllers when helpful).
+
+## Java 25
+
+- Use modern APIs: `var` only when type is obvious; prefer `List.of`, `Optional` without abuse.
+- Prefer **immutability** (records, unmodifiable collections) for DTOs and shared data.
+- Use **pattern matching** and `switch` expressions where they simplify domain logic.
+- Avoid null in public APIs; use `Optional` internally, not in JSON fields.
+- Do not use deprecated APIs; align with the JDK and Spring Boot 4 baseline.
+
+## JPA / persistence
+
+- Entities in `domain/` with clear table/column mapping; `equals`/`hashCode` on id or business key as appropriate.
+- Lazy associations by default; avoid N+1 (fetch joins or `@EntityGraph` where needed).
+- Migrations: prefer Flyway/Liquibase when schema evolves (add when introduced).
+
+## Tests
+
+- Tests mirror package layout under `src/test/java/.../reservation/`.
+- Use `@SpringBootTest` for integration, `@WebMvcTest` / `@DataJpaTest` for slices.
+- Name tests `methodName_condition_expectedBehavior`.
+
+## When adding features
+
+1. Entity/domain → repository → service → DTO records → controller.
+2. Update Javadoc on every new or changed public member.
+3. Keep diffs focused; match existing formatting and imports in the file.
